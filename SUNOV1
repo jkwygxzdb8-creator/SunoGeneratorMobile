@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>Suno Generator by Sky High Films — Installable Offline PWA</title>
+<meta name="theme-color" content="#111214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root{
+    --bg:#111214; --panel:#18191b; --panel2:#141516;
+    --ink:#f5f7fa; --sub:#b0b4ba; --border:#26282b; --chip:#1b1c1f; --chipA:#222428;
+    --glow:0 0 10px #ffffff66;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:radial-gradient(900px 700px at 80% -10%,#1b1c1e 0%,var(--bg) 60%) fixed;
+    color:var(--ink); font:15px/1.5 -apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Inter,system-ui,sans-serif;
+    padding-bottom:110px;
+  }
+  header{
+    position:sticky;top:0;z-index:20;
+    background:linear-gradient(180deg,rgba(17,18,20,.95),rgba(17,18,20,.82));
+    border-bottom:1px solid var(--border);backdrop-filter:blur(10px);
+    display:flex;align-items:center;justify-content:center;padding:14px 16px;
+    font-weight:800;letter-spacing:.2px;text-align:center;text-shadow:0 0 10px #fff3;
+  }
+  .wrap{max-width:980px;margin:0 auto}
+  .panel{
+    background:linear-gradient(180deg,var(--panel),var(--panel2));
+    border:1px solid var(--border);border-radius:16px;padding:14px;margin:14px;
+    box-shadow:0 6px 22px rgba(0,0,0,.45);
+  }
+  .h{font-size:13px;text-transform:uppercase;color:var(--sub);letter-spacing:.6px;margin:2px 0 8px}
+  .small{color:var(--sub);font-size:13px}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  @media (max-width:640px){.grid-2,.grid-3{grid-template-columns:1fr}}
+  select,.input,textarea,input[type=number],input[type=range]{
+    width:100%;background:#0f1011;color:var(--ink);
+    border:1px solid var(--border);border-radius:10px;padding:10px 12px;outline:none;font-size:15px
+  }
+  textarea{min-height:140px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .chip{
+    background:var(--chip);border:1px solid var(--border);color:var(--ink);
+    padding:6px 12px;border-radius:999px;font-size:13px;cursor:pointer;display:inline-flex;gap:6px;align-items:center
+  }
+  .chip.active{background:var(--chipA);border-color:#2b2d31;box-shadow:var(--glow)}
+  .btn{background:var(--chip);border:1px solid var(--border);color:var(--ink);padding:8px 12px;border-radius:10px;cursor:pointer}
+  .btn.ghost{background:transparent}
+  details{border:1px solid var(--border);border-radius:12px;margin-bottom:12px;background:#121316}
+  details>summary{list-style:none;padding:12px 14px;cursor:pointer;font-weight:700;display:flex;align-items:center;justify-content:space-between}
+  summary::-webkit-details-marker{display:none}
+  .divider{height:1px;background:var(--border);margin:10px 0}
+  .pill{font-size:12px;color:var(--sub);border:1px solid var(--border);border-radius:999px;padding:4px 8px}
+  .timeline-item{display:flex;gap:8px;align-items:center;padding:10px;background:#15171b;border:1px solid var(--border);border-radius:12px}
+  .preset-rail{display:flex;gap:12px;overflow-x:auto;padding:6px 2px 6px 6px}
+  .preset-card{flex:0 0 240px;background:#121418;border:1px solid var(--border);border-radius:14px;padding:10px}
+  .preset-name{font-weight:800;margin-bottom:4px}
+  .preset-chip{font-size:11px;padding:4px 8px;background:#1a1c21;border:1px solid var(--border);border-radius:999px;margin:2px;display:inline-block}
+  footer{
+    position:fixed;bottom:0;left:0;width:100%;border-top:1px solid var(--border);
+    background:linear-gradient(180deg,rgba(17,18,20,0),rgba(17,18,20,.95));backdrop-filter:blur(10px);
+    padding:10px 14px;display:flex;justify-content:space-between;align-items:center;
+  }
+  .note{font-size:12px;color:var(--sub)}
+  input[type=range]{accent-color:#fff}
+</style>
+
+<!-- PWA bootstrap (inline manifest + inline SW) -->
+<script>
+(function(){
+  // Inline monochrome "S" sphere icon (white glow on dark) as SVG
+  const iconSVG =
+`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="40%" r="60%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="60%" stop-color="#FFFFFF" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#111214" stop-opacity="1"/>
+    </radialGradient>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" fill="#111214"/>
+  <circle cx="256" cy="256" r="200" fill="url(#g)" filter="url(#glow)"/>
+  <path d="M354 184c-10-34-48-52-93-52-54 0-94 26-94 66 0 78 167 41 167 118 0 32-33 57-85 57-50 0-84-19-96-54"
+        fill="none" stroke="#FFFFFF" stroke-opacity="0.95" stroke-width="30" stroke-linecap="round" filter="url(#glow)"/>
+</svg>`;
+
+  // Build manifest dynamically so start_url matches current file path
+  const iconUrl = 'data:image/svg+xml;base64,' + btoa(iconSVG);
+  const manifest = {
+    name: "Suno Generator by Sky High Films",
+    short_name: "Suno Generator",
+    start_url: (location.pathname || "./"),
+    display: "standalone",
+    background_color: "#111214",
+    theme_color: "#111214",
+    icons: [
+      { src: iconUrl, sizes: "192x192", type: "image/svg+xml" },
+      { src: iconUrl, sizes: "512x512", type: "image/svg+xml" }
+    ]
+  };
+  const link = document.createElement('link');
+  link.rel = 'manifest';
+  link.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+  document.head.appendChild(link);
+
+  // Apple touch icon (SVG data URL)
+  const apple = document.createElement('link');
+  apple.rel = 'apple-touch-icon';
+  apple.href = iconUrl;
+  document.head.appendChild(apple);
+
+  // Inline Service Worker (HTTPS or localhost required by browsers)
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    const swCode = `
+      const CACHE = 'suno-pwa-v1';
+      self.addEventListener('install', e => {
+        e.waitUntil(caches.open(CACHE).then(c => c.addAll([location.href])));
+        self.skipWaiting();
+      });
+      self.addEventListener('activate', e => {
+        e.waitUntil(self.clients.claim());
+      });
+      self.addEventListener('fetch', e => {
+        // Cache-first for same-origin GET; fallback to network; fallback to cached app shell.
+        if (e.request.method !== 'GET') { return; }
+        e.respondWith(
+          caches.match(e.request).then(r => r || fetch(e.request).then(res => {
+            try {
+              const copy = res.clone();
+              caches.open(CACHE).then(c => c.put(e.request, copy));
+            } catch(_) {}
+            return res;
+          }).catch(() => caches.match(location.href)))
+        );
+      });
+    `;
+    const blob = new Blob([swCode], {type: 'text/javascript'});
+    const swUrl = URL.createObjectURL(blob);
+    navigator.serviceWorker.register(swUrl, {scope: './'}).catch(console.error);
+  }
+})();
+</script>
+</head>
+<body>
+<header>Suno Generator by Sky High Films — Offline</header>
+
+<div class="wrap">
+
+  <!-- SESSION & STYLE BOX -->
+  <section class="panel">
+    <div class="h">Session</div>
+    <div class="grid-2">
+      <div>
+        <div class="small">Tempo (BPM)</div>
+        <input type="number" id="tempo" min="60" max="200" value="140"/>
+      </div>
+      <div>
+        <div class="small">Energy (1–10)</div>
+        <input type="number" id="energy" min="1" max="10" value="8"/>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div class="h">Style Box</div>
+    <div class="grid-3">
+      <div>
+        <div class="small">Primary</div>
+        <select id="stylePrimary"></select>
+      </div>
+      <div>
+        <div class="small">Fusion A</div>
+        <select id="styleFusionA"></select>
+      </div>
+      <div>
+        <div class="small">Fusion B</div>
+        <select id="styleFusionB"></select>
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top:10px">
+      <div>
+        <div class="small">Third (switch)</div>
+        <select id="styleThird"></select>
+      </div>
+      <div>
+        <div class="small">Mid-Song Switch</div>
+        <div class="row">
+          <button class="btn" id="toggleSwitch">Disabled</button>
+          <select id="switchSection"></select>
+        </div>
+        <div class="small">When enabled, the song changes to Third Style at the chosen section.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRESET GALLERY -->
+  <section class="panel">
+    <details>
+      <summary>Preset Gallery <span class="pill">Merge & Reset</span></summary>
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 4px">
+        <div class="small">Tap “Apply” to merge presets into your session.</div>
+        <button class="btn ghost" id="resetDefaults">Reset</button>
+      </div>
+      <div id="presetRail" class="preset-rail"></div>
+    </details>
+  </section>
+
+  <!-- SECTIONS -->
+  <section class="panel">
+    <div class="h">Sections</div>
+    <div id="sectionsRow" class="row"></div>
+    <div class="row" style="margin-top:8px">
+      <select id="newSection"></select>
+      <button class="btn" id="addSection">Add Section</button>
+    </div>
+    <div class="small" style="margin-top:6px">Tip: add a Break before the first Drop for a clean slam.</div>
+  </section>
+
+  <!-- FX PICKER -->
+  <section class="panel">
+    <details open>
+      <summary>FX — Featured</summary>
+      <div id="featuredFxRow" class="row" style="padding:8px 4px"></div>
+    </details>
+    <details open>
+      <summary>FX — Library <span class="pill" id="fxCount">0 selected</span></summary>
+      <div class="row" style="padding:8px 4px">
+        <input class="input" id="fxSearch" placeholder="Search FX (whoosh, riser, cloth…)"/>
+        <button class="btn" id="fxClear">Clear</button>
+      </div>
+      <div id="fxLib" style="padding:6px"></div>
+    </details>
+    <details>
+      <summary>FX — Combo Recipes</summary>
+      <div id="comboRow" class="row" style="padding:8px 6px"></div>
+      <div class="small" style="padding:0 6px 8px">Tap a combo to add all its FX at once.</div>
+    </details>
+    <div class="h">Selected FX</div>
+    <div id="selectedFxRow" class="row"></div>
+  </section>
+
+  <!-- CUTS & DELIVERY -->
+  <section class="panel">
+    <details open>
+      <summary>Cuts</summary>
+      <div id="cutsRow" class="row" style="padding:10px 6px"></div>
+    </details>
+    <details>
+      <summary>Delivery</summary>
+      <div id="deliveryRow" class="row" style="padding:10px 6px"></div>
+    </details>
+  </section>
+
+  <!-- ATMOS MIXING -->
+  <section class="panel">
+    <div class="h">Atmos Mixing</div>
+    <div class="small">Dolby Atmos–style intent baked into the prompt.</div>
+    <div style="margin-top:10px">
+      <div class="row">
+        <div style="flex:1;min-width:180px">
+          <div class="small">Front ↔ Rear <span class="pill" id="valFR">0</span></div>
+          <input id="frontRear" type="range" min="-50" max="50" value="0">
+        </div>
+        <div style="flex:1;min-width:180px">
+          <div class="small">Width (L↔R) <span class="pill" id="valW">0</span></div>
+          <input id="width" type="range" min="-50" max="50" value="0">
+        </div>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <div style="flex:1;min-width:180px">
+          <div class="small">Height <span class="pill" id="valH">50</span></div>
+          <input id="height" type="range" min="0" max="100" value="50">
+        </div>
+        <div style="flex:1;min-width:180px">
+          <div class="small">Ambience Intensity <span class="pill" id="valI">0.5</span></div>
+          <input id="intensity" type="range" min="0" max="1" step="0.01" value="0.5">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FX ENCYCLOPEDIA -->
+  <section class="panel">
+    <details>
+      <summary>FX Encyclopedia — Behaviors & Tips</summary>
+      <div id="encyc" style="padding:10px 6px;display:grid;gap:10px"></div>
+      <div class="small" style="opacity:.8;padding:6px">Meta-cinematic systems: order matters. (reverse riser) → impact → sub tail = rise → drop → depth.</div>
+    </details>
+  </section>
+
+  <!-- PROMPT OUTPUT -->
+  <section class="panel">
+    <div class="grid-2">
+      <div>
+        <div class="h">Compact FX (N)</div>
+        <div class="row">
+          <button class="btn" id="compactToggle">Enabled</button>
+          <input class="input" style="width:90px" type="number" min="1" value="6" id="compactN"/>
+        </div>
+      </div>
+      <div>
+        <div class="h">Preview (first section)</div>
+        <div class="pill" id="previewBadge">—</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="h">Generated Prompt</div>
+      <textarea id="promptOut" readonly></textarea>
+      <div class="row" style="justify-content:flex-end;margin-top:8px">
+        <button class="btn" id="copyPrompt">Copy Prompt</button>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div>
+      <div class="h">Lyric Box</div>
+      <textarea id="lyricOut" readonly></textarea>
+      <div class="row" style="justify-content:flex-end;margin-top:8px">
+        <button class="btn" id="copyLyric">Copy Lyric</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="note" id="status">Ready</div>
+  <div class="row">
+    <button class="btn ghost" id="btnScrollTop">Top</button>
+    <button class="btn ghost" id="btnScrollBottom">Bottom</button>
+  </div>
+</footer>
+
+<script>
+/* ===== Data (curated + merged) ===== */
+const STYLES = [
+  "Hip Hop","Trap","Boom Bap","Drill","R&B","Pop","Synthpop","Electropop","Indie Pop",
+  "Rock","Alternative Rock","Indie Rock","Post-Rock","Metal","Hard Rock","Punk","Pop Punk",
+  "Jazz","Blues","Funk","Soul","Disco","House","Deep House","Tech House","Progressive House",
+  "Electro House","Acid House","Techno","Minimal Techno","Melodic Techno","Trance","Progressive Trance",
+  "Drum & Bass","Liquid DnB","Neurofunk","Jungle","Breakbeat","UK Garage","Future Garage","2-Step",
+  "Dubstep","Riddim","Future Bass","Bass Music","Ambient","Drone","Cinematic","Trailer Music","Orchestral",
+  "Hybrid Orchestral","Soundtrack","Lo-fi","Chillhop","Downtempo","Trip-Hop","EDM","Big Room","Hardstyle",
+  "Psytrance","World","Amapiano","Afrobeats","Dancehall","Reggae","Latin Pop","City Pop","Classical",
+  "Dream Pop","City Chill","Real Estate Lounge","Drone/Aerial Ambient"
+];
+const SECTIONS = ["Intro","Verse","Pre-Chorus","Chorus/Drop","Bridge","Break","Outro"];
+
+/* Library categories */
+const LIB_CINEMATIC_CORE = {
+  name:"Cinematic Core — Impacts & Risers",
+  behavior:"Expands low-end width; adds cinematic scale. Pair silence before impact for maximum power.",
+  tips:["Place [melody cut - 1 bar] before big impacts.","Separate risers/impacts with commas for parsing."],
+  items:["BRAAAM","BOOM","impact boom","explosion","brass stab","timpani roll","sub collapse","volcanic burst","plasma implosion","granite crack","orbital cannon","energy discharge","magnetic pull","liquid sweep","spectral lift","gravitational swell","reverse impact","whoosh-boom"]
+};
+const LIB_BASS_SUB = {
+  name:"Bass & Sub Design",
+  behavior:"Reinforces low-end; builds cinematic pressure.",
+  tips:["Automate width to build lift.","Combine sub layers with physical impacts for realism."],
+  items:["808 slide","reese growl","bass drop","sub rumble","earthquake rumble","undersea pulse","infra sweep","suction collapse","organic sub flutter","low sub swell","undersea sub pulse","sub tail","sub drone"]
+};
+const LIB_DIGITAL_GLITCH = {
+  name:"Digital / Glitch",
+  behavior:"Futuristic motion; metallic texture.",
+  tips:["Stack with tempo ramps for cyber motion.","Great before/after drops for contrast."],
+  items:["bit crush","granular stretch","data glitch","formant shift","AI glitch","codec melt","packet drop","quantum spark","fractal phase","robotic stutter","quantum pop","ring mod fx","phaser fx","flanger fx","tremolo fx"]
+};
+const LIB_SPATIAL_FOLEY = {
+  name:"Spatial & Foley",
+  behavior:"Defines environment and depth; 1 reverb + 1 foley per section works well.",
+  tips:["Use max two reverbs at once for clarity.","Blend foley with modulation for realism."],
+  items:[
+    "cathedral reverb","cave resonance","warehouse reverb","canyon echo","infinite hall reverb","underwater reverb fx","lofi room verb","room slap","plate tail","shimmer tail",
+    "rain ambience","wind through trees","fire crackle","city ambience","forest ambience","crowd murmurs","metal slam","bird song","submarine ambience","wind + church bells"
+  ]
+};
+const LIB_MUSICAL_HYBRID = {
+  name:"Musical / Hybrid",
+  behavior:"Bridges score & design. Great for emotion layers.",
+  tips:["Use sustained pads under cuts to glue sections.","Pair harp/celesta with granular for dreamlike lift."],
+  items:["choir pad","string scrape","piano hit","harp gliss","guitar swell","taiko roll","celesta spark","bow scrape","modular pulse","synth dive","glass harp hit","opera swell","angelic hum","vocal tail fade","group chant","arp sparkle","reverse piano","piano slam"]
+};
+const LIB_MECH_INDUSTRIAL = {
+  name:"Mechanical / Industrial",
+  behavior:"Adds weight and grit; perfect for tech tension.",
+  tips:["Layer subtle servo clicks under risers.","Warehouse reverb sells scale."],
+  items:["metal hit","metallic clang","servo click","gear turn","machine drone","hydraulic hiss","engine gear grind","airlock seal","factory piston","industrial sweep","metal whoosh"]
+};
+const LIB_CAMERA_TECH = {
+  name:"Camera & Tech",
+  behavior:"Use for edits or filmic transitions.",
+  tips:["One token is enough; keep it quiet under dialog."],
+  items:["shutter click","shutter burst","lens zoom","focus beep","button click","switch toggle","drone arm","gimbal init","walkie chirp","phone buzz","keyboard type","mouse click"]
+};
+const LIB_CUTS_GLITCH = {
+  name:"Cuts & Glitches",
+  behavior:"Micro-arrangement for dramatic contrast & pacing.",
+  tips:["Place cuts right before drops.","Triplet stutter adds modern hype."],
+  items:["melody cut","beat cut","one-bar silence","tape stop","tape start","stutter","repeat gate","glitch chop","vinyl stop","vinyl start","bitcrush gate","reverse cut","time stretch","micro pause","DJ brake","triplet stutter","freeze fx - reverb hold","ghost drop - tails only","breath pause","multi-bar silence - 4 bars","kill switch - genre flip","beat tease - 2 on, 2 off"]
+};
+const LIB_SPACES_TAILS = {
+  name:"Spaces & Tails",
+  behavior:"Defines tail energy and scene size.",
+  tips:["Use shimmer or cathedral on climaxes; plate for tight punch."],
+  items:["infinite hall reverb","plate tail","spring tail","room slap","gate verb","reverse verb","shimmer tail","loft reverb","reverb bloom"]
+};
+const MODULATION = [
+  "filter sweep","low-pass filter","high-pass filter","band-pass filter","tape stop fx","auto-pan fx","stereo wideners",
+  "pitch wobble","phaser fx","flanger fx","ring mod fx","tremolo fx","formant shift fx","granular stretch fx",
+  "bit crush fx","reverse reverb fx","tempo ramp fx","tape flutter fx","sidechain fx","vinyl crackle fx","wow modulation fx",
+  "AI morph fx","neural delay fx","feedback bloom fx","ping-pong delay fx"
+];
+const COMBOS = [
+  {name:"Apocalypse Launch", items:["BRAAAM","sub collapse","fire crackle","cathedral reverb","reverb bloom"]},
+  {name:"Time Warp", items:["reverse riser","tape stop","data glitch","reverb bloom"]},
+  {name:"Silent Slam", items:["melody cut","impact boom","freeze fx - reverb hold"]},
+  {name:"Neon Build", items:["reese growl","808 slide","ping-pong delay fx","glitch chop","stutter"]},
+  {name:"Dream Shatter", items:["angelic hum","sub rumble","glass harp hit","infinite hall reverb"]}
+];
+const FX_LIBRARY = [LIB_CINEMATIC_CORE, LIB_BASS_SUB, LIB_DIGITAL_GLITCH, LIB_SPATIAL_FOLEY, LIB_MUSICAL_HYBRID, LIB_MECH_INDUSTRIAL, LIB_CAMERA_TECH, LIB_CUTS_GLITCH, LIB_SPACES_TAILS];
+
+/* Presets (same as prior build) */
+const PRESET_LIBRARY = [
+  { name:"Cinematic Hybrid Epic", primary:"Orchestral", fuseA:"Hybrid Orchestral", fuseB:"Trailer Music", third:"Techno", tempo:132, energy:9, switch:true, fx:["impact boom","BRAAAM","riser"], mood:"heroic / wide" },
+  { name:"Cinematic Boom Bap", primary:"Hip Hop", fuseA:"Cinematic", fuseB:"Orchestral", third:"Jazz", tempo:92, energy:7, fx:["melody cut","sub drop","brass stab"], mood:"grounded / dramatic" },
+  { name:"Cinematic Ambient Dream", primary:"Ambient", fuseA:"Drone", fuseB:"Soundtrack", third:"Future Garage", tempo:78, energy:5, fx:["granular pad","reverse piano","shimmer tail"], mood:"emotional / slow" },
+  { name:"Hybrid Action Pulse", primary:"Drum & Bass", fuseA:"Hybrid Orchestral", fuseB:"Soundtrack", third:"Rock", tempo:172, energy:9, fx:["impact boom","riser","glitch chop"], mood:"adrenaline / hybrid" },
+  { name:"Neo-Futurist Sci-Fi", primary:"Techno", fuseA:"Industrial", fuseB:"Cinematic", third:"IDM", tempo:128, energy:8, fx:["BRAAAM","reverse riser","metal whoosh"], mood:"tension / digital" },
+  { name:"Cyber Club Anthem", primary:"Techno", fuseA:"Electro House", fuseB:"Industrial", third:"Trap", tempo:128, energy:9, fx:["riser","beat cut","sub drop"], mood:"hard / neon" },
+  { name:"Future Garage Flow", primary:"Future Garage", fuseA:"Chillhop", fuseB:"Ambient", third:"Lo-fi", tempo:110, energy:6, fx:["vinyl crackle","riser","downlifter"], mood:"moody / wet" },
+  { name:"Ethereal Trancewave", primary:"Trance", fuseA:"Synthwave", fuseB:"Ambient", third:"Orchestral", tempo:135, energy:8, fx:["arp sparkle","shimmer tail","riser"], mood:"uplifting / euphoric" },
+  { name:"Retrowave Night Drive", primary:"Synthwave", fuseA:"Rock", fuseB:"Electro House", third:"City Pop", tempo:118, energy:7, fx:["bell ping","tape stop","sub drop"], mood:"nostalgic / cinematic" },
+  { name:"Psytrance Hybrid Journey", primary:"Psytrance", fuseA:"Cinematic", fuseB:"World", third:"Tribal", tempo:140, energy:9, fx:["riser","whoosh tail","sub boom"], mood:"transcendental" },
+  { name:"Aerial Cinematic Light", primary:"Ambient", fuseA:"Orchestral", fuseB:"Real Estate Lounge", third:"Chillhop", tempo:100, energy:5, fx:["drone rise","shimmer tail","sub boom"], mood:"airy / inspiring" },
+  { name:"Real Estate Lounge", primary:"Real Estate Lounge", fuseA:"Jazz", fuseB:"Pop", third:"Chillhop", tempo:100, energy:5, fx:["soft whoosh","riser","plate tail"], mood:"classy / calm" },
+  { name:"Skyline Flow", primary:"Future Garage", fuseA:"Chillhop", fuseB:"Ambient", third:"Drone/Aerial Ambient", tempo:112, energy:6, fx:["vinyl crackle","whoosh rise","sub tail"], mood:"reflective / gentle" },
+  { name:"Architectural Elegance", primary:"Classical", fuseA:"Jazz", fuseB:"Ambient", third:"Cinematic", tempo:92, energy:4, fx:["bell ping","piano slam","shimmer tail"], mood:"sophisticated" },
+  { name:"Cinematic Rock Score", primary:"Rock", fuseA:"Orchestral", fuseB:"Hybrid Orchestral", third:"Ambient", tempo:132, energy:8, fx:["impact boom","brass stab","reverse riser"], mood:"epic / emotive" },
+  { name:"Soul Funk Horizon", primary:"Funk", fuseA:"Jazz", fuseB:"Soul", third:"Cinematic", tempo:105, energy:7, fx:["hand clap room","brass stab","sub boom"], mood:"groove / cool" },
+  { name:"Indie Pop Sunlight", primary:"Indie Pop", fuseA:"Dream Pop", fuseB:"Lo-fi", third:"Ambient", tempo:108, energy:6, fx:["bell ping","tape hiss","shimmer tail"], mood:"bright / nostalgic" },
+  { name:"Neo Noir Monologue", primary:"Trip-Hop", fuseA:"Ambient", fuseB:"Jazz", third:"Cinematic", tempo:78, energy:5, fx:["noir hiss","vinyl crackle","reverse piano"], mood:"moody / noir" },
+  { name:"Dream Sequence", primary:"Ambient", fuseA:"Lo-fi", fuseB:"Cinematic", third:"Soundtrack", tempo:80, energy:5, fx:["reverse reverb fx","granular pad","air bed"], mood:"surreal / introspective" },
+  { name:"Data Ghost", primary:"IDM", fuseA:"Ambient", fuseB:"Industrial", third:"Drone", tempo:130, energy:8, fx:["glitch chop","tape stop","sub drone"], mood:"futuristic / eerie" },
+  { name:"Cosmic Drift", primary:"Downtempo", fuseA:"Synthwave", fuseB:"Ambient", third:"Future Bass", tempo:96, energy:4, fx:["arp sparkle","reverse reverb fx","sub tail"], mood:"weightless / dreamy" },
+  { name:"Subsurface Calm", primary:"Drone", fuseA:"Cinematic", fuseB:"World", third:"Ambient", tempo:70, energy:3, fx:["air bed","throat drone","shimmer tail"], mood:"deep / meditative" }
+];
+
+/* ===== State ===== */
+const state = {
+  items: SECTIONS.map(s => ({ id: crypto.randomUUID(), type: s, fx: [], delivery: [] })),
+  tempo: 140, energy: 8,
+  primary: STYLES[0], fuseA: "Cinematic", fuseB: "Hybrid Orchestral", third: "Future Garage",
+  doSwitch: false, switchAt: "Bridge",
+  compactFx: true, compactN: 6,
+  selectedFx: new Set(),
+  atmos: { frontRear:0, width:0, height:50, intensity:0.5 }
+};
+
+/* ===== DOM helpers ===== */
+const $ = s => document.querySelector(s);
+function el(tag, attrs={}, kids=[]){ const e=document.createElement(tag); for(const [k,v] of Object.entries(attrs)) (k==="class")?e.className=v:e.setAttribute(k,v); [].concat(kids).forEach(k=>e.append(k)); return e; }
+
+/* ===== Build Style Selectors ===== */
+function buildStyleSelectors(){
+  ["#stylePrimary","#styleFusionA","#styleFusionB","#styleThird"].map($).forEach(node=>{
+    node.innerHTML=""; STYLES.forEach(g=>node.append(el("option",{value:g},g)));
+  });
+  $("#stylePrimary").value=state.primary; $("#styleFusionA").value=state.fuseA; $("#styleFusionB").value=state.fuseB; $("#styleThird").value=state.third;
+  const sSel=$("#switchSection"); sSel.innerHTML=""; SECTIONS.forEach(sec=>sSel.append(el("option",{value:sec},sec))); sSel.value=state.switchAt;
+  const ns=$("#newSection"); ns.innerHTML=""; SECTIONS.forEach(sec=>ns.append(el("option",{value:sec},sec)));
+}
+
+/* ===== Sections ===== */
+function buildSections(){
+  const row=$("#sectionsRow"); row.innerHTML="";
+  state.items.forEach((it,i)=>{
+    const w=el("div",{class:"timeline-item"});
+    const sel=el("select",{}, SECTIONS.map(s=>el("option",{value:s,selected:s===it.type},s)));
+    sel.onchange=e=>{ it.type=e.target.value; refreshOutputs(); };
+    const up=el("button",{class:"btn",title:"Up"},"↑");
+    const down=el("button",{class:"btn",title:"Down"},"↓");
+    const rem=el("button",{class:"btn",title:"Remove"},"✕");
+    up.onclick=()=>{ if(i>0){ const t=state.items[i-1]; state.items[i-1]=it; state.items[i]=t; buildSections(); refreshOutputs(); } };
+    down.onclick=()=>{ if(i<state.items.length-1){ const t=state.items[i+1]; state.items[i+1]=it; state.items[i]=t; buildSections(); refreshOutputs(); } };
+    rem.onclick=()=>{ state.items.splice(i,1); buildSections(); refreshOutputs(); };
+    w.append(sel,up,down,rem); row.append(w);
+  });
+}
+$("#addSection").onclick=()=>{ state.items.push({ id:crypto.randomUUID(), type:$("#newSection").value, fx:[], delivery:[] }); buildSections(); refreshOutputs(); };
+
+/* ===== FX Featured / Library / Combos ===== */
+const FEATURED_FX = ["melody cut","beat cut","riser","reverse riser","impact boom","BRAAAM","tape stop","stutter","infinite hall reverb","808 slide"];
+function buildFeaturedFx(){
+  const row=$("#featuredFxRow"); row.innerHTML="";
+  FEATURED_FX.forEach(name=>{
+    const active=state.selectedFx.has(name);
+    const chip=el("button",{class:"chip"+(active?" active":""),title:"Toggle"},name);
+    chip.onclick=()=>{ active?state.selectedFx.delete(name):state.selectedFx.add(name); syncFxToItems(); buildFeaturedFx(); };
+    row.append(chip);
+  });
+  updateFxCount(); buildSelectedFxRow();
+}
+function buildFxLibrary(){
+  const host=$("#fxLib"); host.innerHTML="";
+  const q=$("#fxSearch").value.trim().toLowerCase();
+  FX_LIBRARY.forEach(cat=>{
+    const filtered=(q?cat.items.filter(n=>n.toLowerCase().includes(q)):cat.items);
+    if(!filtered.length) return;
+    const wrap=el("details");
+    const head=el("summary",{},[el("span",{},cat.name),el("span",{class:"pill"},String(filtered.length))]);
+    if(cat.behavior||cat.tips){
+      const meta=el("div",{class:"small",style:"padding:8px 0 0 2px;opacity:.85"},`${cat.behavior||""}`);
+      wrap.append(meta);
+    }
+    const body=el("div",{style:"padding:10px;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"});
+    filtered.forEach(name=>{
+      const active=state.selectedFx.has(name);
+      const b=el("button",{class:"chip"+(active?" active":"")},name);
+      b.onclick=()=>{ active?state.selectedFx.delete(name):state.selectedFx.add(name); syncFxToItems(); buildFeaturedFx(); buildFxLibrary(); };
+      body.append(b);
+    });
+    wrap.append(head,body); host.append(wrap);
+  });
+}
+function buildCombos(){
+  const row=$("#comboRow"); row.innerHTML="";
+  COMBOS.forEach(c=>{
+    const b=el("button",{class:"chip",title:c.items.join(", ")},c.name);
+    b.onclick=()=>{ c.items.forEach(x=>state.selectedFx.add(x)); syncFxToItems(); buildFeaturedFx(); buildFxLibrary(); toast(`Added combo: ${c.name}`); };
+    row.append(b);
+  });
+}
+function buildSelectedFxRow(){
+  const row=$("#selectedFxRow"); row.innerHTML="";
+  Array.from(state.selectedFx).forEach(name=>{
+    const chip=el("button",{class:"chip active",title:"Remove"},[name,el("span",{class:"small"}," ×")]);
+    chip.onclick=()=>{ state.selectedFx.delete(name); syncFxToItems(); buildFeaturedFx(); buildFxLibrary(); };
+    row.append(chip);
+  });
+}
+function updateFxCount(){ $("#fxCount").textContent=`${state.selectedFx.size} selected`; }
+function syncFxToItems(){ state.items.forEach(it=>{ if(it.type!=="Outro"){ it.fx=[...state.selectedFx]; }}); buildSelectedFxRow(); refreshOutputs(); }
+$("#fxSearch").oninput=buildFxLibrary; $("#fxClear").onclick=()=>{ $("#fxSearch").value=""; buildFxLibrary(); };
+
+/* ===== Cuts & Delivery ===== */
+const CUTS_QUICK = ["melody cut - 1 bar silence","beat cut - pads only","half-bar silence","reverse audio → cut","freeze fx - reverb hold","triplet stutter","ghost drop - tails only"];
+const DELIVERY = ["whisper","spoken","scream","choir"];
+function buildCuts(){ const row=$("#cutsRow"); row.innerHTML=""; CUTS_QUICK.forEach(name=>{ const c=el("button",{class:"chip"},name); c.onclick=()=>{ state.selectedFx.add(name); syncFxToItems(); buildFeaturedFx(); refreshOutputs(); }; row.append(c); }); }
+function buildDelivery(){ const row=$("#deliveryRow"); row.innerHTML=""; DELIVERY.forEach(tag=>{ const b=el("button",{class:"chip"},tag); b.onclick=()=>{ state.items.forEach(x=>{ x.delivery=x.delivery||[]; if(x.delivery.includes(tag)) x.delivery=x.delivery.filter(t=>t!==tag); else x.delivery.push(tag); }); b.classList.toggle("active"); refreshOutputs(); }; row.append(b); }); }
+
+/* ===== Encyclopedia ===== */
+function buildEncyclopedia(){
+  const host=$("#encyc"); host.innerHTML="";
+  FX_LIBRARY.forEach(cat=>{
+    const card=el("div",{class:"panel",style:"margin:0;padding:12px;background:#121418;border-color:#2b2d31"});
+    card.append(el("div",{class:"h"},cat.name));
+    if(cat.behavior) card.append(el("div",{class:"small",style:"margin-bottom:6px"},`Behavior: ${cat.behavior}`));
+    if(cat.tips?.length){
+      const ul=el("ul",{class:"small",style:"margin-left:16px;line-height:1.4"});
+      cat.tips.forEach(t=>ul.append(el("li",{},t)));
+      card.append(ul);
+    }
+    host.append(card);
+  });
+}
+
+/* ===== Presets ===== */
+function buildPresetRail(){
+  const rail=$("#presetRail"); rail.innerHTML="";
+  PRESET_LIBRARY.forEach(p=>{
+    const card=el("div",{class:"preset-card"});
+    const chipRow=[]; [p.primary,p.fuseA,p.fuseB,p.third].filter(Boolean).forEach(s=>chipRow.push(el("span",{class:"preset-chip"},s)));
+    const btn=el("button",{class:"btn",style:"width:100%;margin-top:6px"},"Apply");
+    btn.onclick=()=>applyPreset(p);
+    card.append(
+      el("div",{class:"preset-name"},p.name),
+      el("div",{class:"small"},p.mood||""),
+      el("div",{},chipRow),
+      el("div",{class:"small",style:"margin-top:4px"},`FX: ${(p.fx||[]).join(", ")||"—"}`),
+      btn
+    );
+    rail.append(card);
+  });
+  $("#resetDefaults").onclick=resetDefaults;
+}
+function applyPreset(p){
+  state.primary=p.primary||state.primary; state.fuseA=(p.fuseA??state.fuseA); state.fuseB=(p.fuseB??state.fuseB); state.third=(p.third??state.third);
+  state.tempo=p.tempo||state.tempo; state.energy=p.energy||state.energy;
+  if(p.switch!==undefined) state.doSwitch=p.switch;
+  state.selectedFx=new Set([...state.selectedFx,...(p.fx||[])]);
+  buildStyleSelectors(); buildFeaturedFx(); refreshOutputs();
+  toast(`Merged preset: ${p.name}`);
+}
+function resetDefaults(){
+  state.primary=STYLES[0]; state.fuseA=""; state.fuseB=""; state.third="";
+  state.tempo=140; state.energy=8; state.selectedFx=new Set(); state.doSwitch=false; state.switchAt="Bridge";
+  buildStyleSelectors(); buildFeaturedFx(); buildSelectedFxRow(); refreshOutputs(); toast("Session reset");
+}
+
+/* ===== Generators ===== */
+function generateLyric(items){ const lines=items.map(x=>`[${(x.type+"").toLowerCase()}]`); if(lines.at(-1)!=="[outro]") lines.push("[outro]"); return lines.join("\n"); }
+function mapToCategory(name){
+  const lower=name.toLowerCase();
+  if(/braaam|boom|impact|explosion|brass|timpani|collapse|riser|lifter|sweep|gravitational|spectral|whoosh/.test(lower)) return "impacts/risers";
+  if(/808|sub|reese|bass|infra|suction|rumble|glide|drop|drone/.test(lower)) return "subs";
+  if(/bit|granular|glitch|codec|packet|quantum|formant|robotic|fractal|ring mod|phaser|flanger|tremolo/.test(lower)) return "digital";
+  if(/reverb|echo|cathedral|cave|warehouse|canyon|hall|room|loft/.test(lower)) return "spaces";
+  if(/rain|wind|fire|city|forest|crowd|bird|footstep|metal slam|submarine|bells/.test(lower)) return "foley";
+  if(/harp|choir|string|guitar|piano|taiko|celesta|swell|gliss|arp/.test(lower)) return "musical";
+  if(/metal|servo|hydraulic|factory|industrial|gear|airlock/.test(lower)) return "industrial";
+  if(/cut|stutter|freeze|silence|reverse|vinyl|gate|glitch chop|tape/.test(lower)) return "cuts";
+  return "misc";
+}
+function generatePrompt(items, tempo, energy, styleStr, opts={compactFx:true, threshold:6}){
+  const threshold=Math.max(1,opts.threshold||6); const compact=!!opts.compactFx;
+  const sec=items.map(x=>{
+    const base=`[${(""+x.type).toLowerCase()}`; const fx=x.fx||[]; let fxStr="";
+    if(fx.length){
+      if(!compact || fx.length<=threshold){ fxStr=` - ${fx.join(", ")}`; }
+      else{
+        const counts={}; fx.forEach(name=>{ const cat=mapToCategory(name); counts[cat]=(counts[cat]||0)+1; });
+        const parts=Object.entries(counts).map(([cat,n])=>`${cat}(${n})`).join(", "); fxStr=` - ${parts}`;
+      }
+    }
+    return `${base}${fxStr}]`;
+  }).join(" ");
+  const deliveries=[...new Set(items.flatMap(i=>i.delivery||[]))].map(d=>`(${d})`).join(" ");
+  const A=state.atmos; const atmos=`ATMOS: frontRear ${A.frontRear}, width ${A.width}, height ${A.height}, ambience ${A.intensity}`;
+  return `STYLE BOX → ${styleStr}: ${tempo} bpm; energy ${energy}/10; ${sec}. ${deliveries}. ${atmos}.`;
+}
+
+/* ===== Notifications & Refresh ===== */
+function toast(msg){
+  const n=document.createElement("div");
+  n.textContent=msg;
+  n.style.cssText="position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#121316e6;border:1px solid #2a2c31;padding:8px 14px;border-radius:8px;color:#f5f7fa;font-size:13px;backdrop-filter:blur(10px);z-index:99";
+  document.body.append(n); setTimeout(()=>n.remove(),1400);
+}
+function refreshOutputs(){
+  const base=state.primary, fA=state.fuseA?` + ${state.fuseA}`:"", fB=state.fuseB?` + ${state.fuseB}`:"";
+  const styleStr=`${base}${fA}${fB}`;
+  const items=JSON.parse(JSON.stringify(state.items));
+  if(state.doSwitch){ const idx=items.findIndex(x=>x.type===state.switchAt); if(idx>=0){ const note=`(style switch → ${state.third})`; items[idx].fx=[...new Set([...(items[idx].fx||[]),note])]; } }
+  const prompt=generatePrompt(items, state.tempo, state.energy, styleStr, {compactFx:state.compactFx, threshold:state.compactN});
+  const lyric=generateLyric(items);
+  $("#promptOut").value=prompt; $("#lyricOut").value=lyric;
+  $("#previewBadge").textContent=generatePrompt(items.slice(0,1), state.tempo, state.energy, base, {compactFx:state.compactFx, threshold:state.compactN});
+}
+
+/* ===== Build Encyclopedia ===== */
+function buildEncyclopedia(){
+  const host=$("#encyc"); host.innerHTML="";
+  FX_LIBRARY.forEach(cat=>{
+    const card=el("div",{class:"panel",style:"margin:0;padding:12px;background:#121418;border-color:#2b2d31"});
+    card.append(el("div",{class:"h"},cat.name));
+    if(cat.behavior) card.append(el("div",{class:"small",style:"margin-bottom:6px"},`Behavior: ${cat.behavior}`));
+    if(cat.tips?.length){
+      const ul=el("ul",{class:"small",style:"margin-left:16px;line-height:1.4"});
+      cat.tips.forEach(t=>ul.append(el("li",{},t)));
+      card.append(ul);
+    }
+    host.append(card);
+  });
+}
+
+/* ===== Presets rail ===== */
+function buildPresetRail(){
+  const rail=$("#presetRail"); rail.innerHTML="";
+  PRESET_LIBRARY.forEach(p=>{
+    const card=el("div",{class:"preset-card"});
+    const chipRow=[]; [p.primary,p.fuseA,p.fuseB,p.third].filter(Boolean).forEach(s=>chipRow.push(el("span",{class:"preset-chip"},s)));
+    const btn=el("button",{class:"btn",style:"width:100%;margin-top:6px"},"Apply");
+    btn.onclick=()=>applyPreset(p);
+    card.append(
+      el("div",{class:"preset-name"},p.name),
+      el("div",{class:"small"},p.mood||""),
+      el("div",{},chipRow),
+      el("div",{class:"small",style:"margin-top:4px"},`FX: ${(p.fx||[]).join(", ")||"—"}`),
+      btn
+    );
+    rail.append(card);
+  });
+  $("#resetDefaults").onclick=resetDefaults;
+}
+function applyPreset(p){
+  state.primary=p.primary||state.primary; state.fuseA=(p.fuseA??state.fuseA); state.fuseB=(p.fuseB??state.fuseB); state.third=(p.third??state.third);
+  state.tempo=p.tempo||state.tempo; state.energy=p.energy||state.energy;
+  if(p.switch!==undefined) state.doSwitch=p.switch;
+  state.selectedFx=new Set([...state.selectedFx,...(p.fx||[])]);
+  buildStyleSelectors(); buildFeaturedFx(); refreshOutputs();
+  toast(`Merged preset: ${p.name}`);
+}
+function resetDefaults(){
+  state.primary=STYLES[0]; state.fuseA=""; state.fuseB=""; state.third="";
+  state.tempo=140; state.energy=8; state.selectedFx=new Set(); state.doSwitch=false; state.switchAt="Bridge";
+  buildStyleSelectors(); buildFeaturedFx(); buildSelectedFxRow(); refreshOutputs(); toast("Session reset");
+}
+
+/* ===== Wire ===== */
+function buildAll(){
+  buildStyleSelectors(); buildSections(); buildFeaturedFx(); buildFxLibrary(); buildCombos(); buildCuts(); buildDelivery(); buildEncyclopedia(); buildPresetRail();
+
+  // session
+  $("#tempo").oninput=e=>{ state.tempo=+e.target.value||140; refreshOutputs(); };
+  $("#energy").oninput=e=>{ state.energy=Math.min(10,Math.max(1,+e.target.value||8)); refreshOutputs(); };
+
+  // styles
+  $("#stylePrimary").onchange=e=>{ state.primary=e.target.value; refreshOutputs(); };
+  $("#styleFusionA").onchange=e=>{ state.fuseA=e.target.value; refreshOutputs(); };
+  $("#styleFusionB").onchange=e=>{ state.fuseB=e.target.value; refreshOutputs(); };
+  $("#styleThird").onchange=e=>{ state.third=e.target.value; refreshOutputs(); };
+  $("#toggleSwitch").onclick=e=>{ state.doSwitch=!state.doSwitch; e.target.textContent=state.doSwitch?"Enabled":"Disabled"; refreshOutputs(); };
+  $("#switchSection").onchange=e=>{ state.switchAt=e.target.value; refreshOutputs(); };
+
+  // compact
+  $("#compactToggle").onclick=e=>{ state.compactFx=!state.compactFx; e.target.textContent=state.compactFx?"Enabled":"Disabled"; refreshOutputs(); };
+  $("#compactN").oninput=e=>{ state.compactN=Math.max(1,parseInt(e.target.value||"6")); refreshOutputs(); };
+
+  // copy
+  $("#copyPrompt").onclick=async()=>{ try{ await navigator.clipboard.writeText($("#promptOut").value); $("#status").textContent="Prompt copied"; setTimeout(()=>$("#status").textContent="Ready",1200); }catch{} };
+  $("#copyLyric").onclick=async()=>{ try{ await navigator.clipboard.writeText($("#lyricOut").value); $("#status").textContent="Lyric copied"; setTimeout(()=>$("#status").textContent="Ready",1200); }catch{} };
+
+  // scroll helpers
+  $("#btnScrollTop").onclick=()=>window.scrollTo({top:0,behavior:"smooth"});
+  $("#btnScrollBottom").onclick=()=>window.scrollTo({top:document.body.scrollHeight,behavior:"smooth"});
+
+  // atmos
+  const A=state.atmos;
+  $("#frontRear").oninput=e=>{ A.frontRear=+e.target.value; $("#valFR").textContent=A.frontRear; refreshOutputs(); };
+  $("#width").oninput=e=>{ A.width=+e.target.value; $("#valW").textContent=A.width; refreshOutputs(); };
+  $("#height").oninput=e=>{ A.height=+e.target.value; $("#valH").textContent=A.height; refreshOutputs(); };
+  $("#intensity").oninput=e=>{ A.intensity=+e.target.value; $("#valI").textContent=A.intensity; refreshOutputs(); };
+
+  // search
+  $("#fxSearch").oninput=buildFxLibrary; $("#fxClear").onclick=()=>{ $("#fxSearch").value=""; buildFxLibrary(); };
+
+  // init fx on all sections & render
+  syncFxToItems(); refreshOutputs();
+}
+function syncFxToItems(){ state.items.forEach(it=>{ if(it.type!=="Outro"){ it.fx=[...state.selectedFx]; }}); buildSelectedFxRow(); refreshOutputs(); }
+function buildSelectedFxRow(){ const row=$("#selectedFxRow"); row.innerHTML=""; Array.from(state.selectedFx).forEach(name=>{ const chip=el("button",{class:"chip active",title:"Remove"},[name,el("span",{class:"small"}," ×")]); chip.onclick=()=>{ state.selectedFx.delete(name); syncFxToItems(); buildFeaturedFx(); buildFxLibrary(); }; row.append(chip); }); }
+
+window.addEventListener("DOMContentLoaded", buildAll);
+</script>
+</body>
+</html>
